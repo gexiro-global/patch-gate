@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import os
 import re
 from dataclasses import dataclass
 from typing import Iterable, List, Optional, Tuple
@@ -228,9 +227,12 @@ def _finish(section: _Section, strip: int) -> Iterable[bytes]:
         if header_old != extended_old or header_new != extended_new:
             raise DiffParseError("rename/copy headers conflict with diff --git paths")
         if section.old is not None:
-            content_old = (_strip(section.old, 1) if section.old != b"/dev/null" else section.old)
-            content_new = (_strip(section.new or b"", 1) if section.new != b"/dev/null" else section.new)
-            if content_old not in (b"/dev/null", extended_old) or content_new not in (b"/dev/null", extended_new):
+            content_old = (_strip(section.old, 1)
+                           if section.old != b"/dev/null" else section.old)
+            content_new = (_strip(section.new or b"", 1)
+                           if section.new != b"/dev/null" else section.new)
+            if (content_old not in (b"/dev/null", extended_old)
+                    or content_new not in (b"/dev/null", extended_new)):
                 raise DiffParseError("rename/copy paths conflict with ---/+++ headers")
         return [extended_old, extended_new]
 
@@ -387,7 +389,8 @@ def parse_diff(data: bytes, strip: int = 1) -> ParsedDiff:
             fields = line[6:].split(b" ")
             if len(fields) == 2:
                 _validate_mode(fields[1], "index mode")
-        elif current is not None and line.startswith((b"similarity index ", b"dissimilarity index ")):
+        elif current is not None and line.startswith(
+                (b"similarity index ", b"dissimilarity index ")):
             if current.old is not None:
                 raise DiffParseError("misplaced similarity header")
             is_dissimilarity = line.startswith(b"dissimilarity index ")
@@ -418,5 +421,8 @@ def parse_diff(data: bytes, strip: int = 1) -> ParsedDiff:
     raw_paths: List[bytes] = []
     for section in sections:
         raw_paths.extend(_finish(section, strip))
-    paths = tuple(sorted({os.fsdecode(path) for path in raw_paths}))
+    try:
+        paths = tuple(sorted({path.decode("utf-8") for path in raw_paths}))
+    except UnicodeDecodeError as exc:
+        raise DiffParseError("path is not valid UTF-8") from exc
     return ParsedDiff(paths=paths, file_count=len(sections))

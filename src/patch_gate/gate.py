@@ -43,8 +43,8 @@ def _matches(path: str, patterns: Sequence[str]) -> Optional[str]:
         if pattern_parts[0] == "**":
             return match_parts(path_parts, pattern_parts[1:]) or bool(path_parts) and match_parts(
                 path_parts[1:], pattern_parts)
-        return bool(path_parts) and fnmatch.fnmatchcase(path_parts[0], pattern_parts[0]) and match_parts(
-            path_parts[1:], pattern_parts[1:])
+        return (bool(path_parts) and fnmatch.fnmatchcase(path_parts[0], pattern_parts[0])
+                and match_parts(path_parts[1:], pattern_parts[1:]))
 
     path_parts = tuple(path.split("/"))
     for pattern in patterns:
@@ -55,17 +55,18 @@ def _matches(path: str, patterns: Sequence[str]) -> Optional[str]:
     return None
 
 
-def _path_verdict(root: Path, path: str, allow: Sequence[str], deny: Sequence[str]) -> Dict[str, object]:
+def _path_verdict(root: Path, path: str, allow: Sequence[str],
+                  deny: Sequence[str]) -> Dict[str, object]:
     verdict: Dict[str, object] = {"path": path, "safe": False, "reason": ""}
     p = PurePosixPath(path)
+    if re.match(r"^[A-Za-z]:", path) or any(":" in part for part in p.parts):
+        verdict["reason"] = "Windows drive or alternate-stream path is ambiguous"
+        return verdict
     if not path or p.is_absolute() or os.path.isabs(path):
         verdict["reason"] = "absolute or empty path"
         return verdict
     if "\\" in path:
         verdict["reason"] = "backslash path separators are ambiguous"
-        return verdict
-    if re.match(r"^[A-Za-z]:", path) or any(":" in part for part in p.parts):
-        verdict["reason"] = "Windows drive or alternate-stream path is ambiguous"
         return verdict
     if len(p.parts) > 256:
         verdict["reason"] = "path exceeds 256-component safety limit"
@@ -116,7 +117,8 @@ def _path_verdict(root: Path, path: str, allow: Sequence[str], deny: Sequence[st
     return verdict
 
 
-def _git(root: Path, args: Iterable[str], patch: Optional[bytes] = None) -> subprocess.CompletedProcess:
+def _git(root: Path, args: Iterable[str],
+         patch: Optional[bytes] = None) -> subprocess.CompletedProcess:
     return subprocess.run(["git", *args], cwd=str(root), input=patch,
                           stdout=subprocess.PIPE, stderr=subprocess.PIPE, check=False)
 
@@ -183,7 +185,8 @@ def run_gate(patch: bytes, *, mode: str = "inspect", root: Path = Path("."), str
     status = _git(resolved_root, ["status", "--porcelain", "--untracked-files=all"])
     if status.returncode:
         return GateResult(mode, "usage_error", 2, str(resolved_root), verdicts, checks,
-                          [status.stderr.decode("utf-8", "replace").strip() or "cannot inspect Git status"])
+                          [status.stderr.decode("utf-8", "replace").strip()
+                           or "cannot inspect Git status"])
     clean = not bool(status.stdout)
     checks["clean_tree"] = clean
     if not clean and not allow_dirty:

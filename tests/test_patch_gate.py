@@ -1,8 +1,7 @@
 import json
-import os
 import shutil
 import subprocess
-from pathlib import Path
+import sys
 
 import pytest
 
@@ -37,6 +36,15 @@ def repo(tmp_path):
     return tmp_path
 
 
+def _symlink_or_skip(link, target, **kwargs):
+    try:
+        link.symlink_to(target, **kwargs)
+    except OSError as exc:
+        if sys.platform == "win32" and getattr(exc, "winerror", None) == 1314:
+            pytest.skip("Windows symlink privilege unavailable")
+        raise
+
+
 def test_parse_normal_modify():
     result = parse_diff(MODIFY)
     assert result.paths == ("hello.txt",)
@@ -60,14 +68,14 @@ def test_traversal_and_absolute_are_rejected(tmp_path):
 def test_symlink_escape_and_internal_symlink_both_rejected(tmp_path):
     outside = tmp_path.parent / "outside"
     outside.mkdir(exist_ok=True)
-    (tmp_path / "escape").symlink_to(outside, target_is_directory=True)
+    _symlink_or_skip(tmp_path / "escape", outside, target_is_directory=True)
     patch = MODIFY.replace(b"hello.txt", b"escape/owned.txt")
     result = run_gate(patch, root=tmp_path)
     assert result.exit_code == 1
     assert result.paths[0]["safe"] is False
     assert "symbolic link" in result.paths[0]["reason"]
     (tmp_path / "inside").mkdir()
-    (tmp_path / "alias").symlink_to(tmp_path / "inside", target_is_directory=True)
+    _symlink_or_skip(tmp_path / "alias", tmp_path / "inside", target_is_directory=True)
     result = run_gate(MODIFY.replace(b"hello.txt", b"alias/x"), root=tmp_path)
     assert result.exit_code == 1
     assert "symbolic link" in result.errors[0]
@@ -129,7 +137,8 @@ copy to copy.txt
 
 
 def test_symlink_mode_and_binary_rejected():
-    symlink = b"diff --git a/link b/link\nnew file mode 120000\n--- /dev/null\n+++ b/link\n@@ -0,0 +1 @@\n++/tmp/x\n"
+    symlink = (b"diff --git a/link b/link\nnew file mode 120000\n--- /dev/null\n"
+               b"+++ b/link\n@@ -0,0 +1 @@\n++/tmp/x\n")
     binary = b"diff --git a/x b/x\nnew file mode 100644\nGIT binary patch\nliteral 0\n"
     with pytest.raises(DiffParseError, match="symbolic-link"):
         parse_diff(symlink)
@@ -245,7 +254,8 @@ def test_strip_zero_and_too_large():
     (b"a/name. ", "trailing dot or space"),
 ])
 def test_hostile_path_forms_fail_closed(tmp_path, name, reason):
-    patch = MODIFY.replace(b"a/hello.txt", name).replace(b"b/hello.txt", name.replace(b"a/", b"b/", 1))
+    patch = MODIFY.replace(b"a/hello.txt", name).replace(
+        b"b/hello.txt", name.replace(b"a/", b"b/", 1))
     result = run_gate(patch, root=tmp_path)
     assert result.exit_code in (1, 2)
     assert reason in (result.errors[0] + " " + " ".join(str(p["reason"]) for p in result.paths))
@@ -282,7 +292,8 @@ def test_huge_hunk_number_and_overlong_path_are_parse_errors():
         parse_diff(patch)
     long_path = b"a/" + b"x" * 4097
     with pytest.raises(DiffParseError, match="4096"):
-        parse_diff(MODIFY.replace(b"a/hello.txt", long_path).replace(b"b/hello.txt", b"b/" + b"x" * 4097))
+        parse_diff(MODIFY.replace(b"a/hello.txt", long_path).replace(
+            b"b/hello.txt", b"b/" + b"x" * 4097))
 
 
 def test_multi_file_rejects_if_any_path_escapes(tmp_path):
@@ -296,7 +307,7 @@ def test_multi_file_rejects_if_any_path_escapes(tmp_path):
 def test_existing_target_symlink_is_rejected(tmp_path):
     outside = tmp_path.parent / "outside-file"
     outside.write_text("outside\n")
-    (tmp_path / "hello.txt").symlink_to(outside)
+    _symlink_or_skip(tmp_path / "hello.txt", outside)
     result = run_gate(MODIFY, root=tmp_path)
     assert result.exit_code == 1
     assert "symbolic link" in result.errors[0]
@@ -310,7 +321,7 @@ def test_cli_refuses_patch_file_outside_root_or_through_symlink(tmp_path, capsys
     outside.write_bytes(MODIFY)
     assert main(["inspect", str(outside), "--root", str(root)]) == 2
     assert "inside the workspace" in json.loads(capsys.readouterr().out)["errors"][0]
-    (root / "link.patch").symlink_to(outside)
+    _symlink_or_skip(root / "link.patch", outside)
     assert main(["inspect", str(root / "link.patch"), "--root", str(root)]) == 2
     assert "symbolic link" in json.loads(capsys.readouterr().out)["errors"][0]
 
@@ -325,11 +336,14 @@ def test_cli_invalid_args_and_nul_root_return_structured_usage_error(capsys):
 
 
 def test_no_newline_marker_remains_supported():
-    patch = b"--- a/x\n+++ b/x\n@@ -1 +1 @@\n-x\n\\ No newline at end of file\n+y\n\\ No newline at end of file\n"
+    patch = (b"--- a/x\n+++ b/x\n@@ -1 +1 @@\n-x\n\\ No newline at end of file\n"
+             b"+y\n\\ No newline at end of file\n")
     assert parse_diff(patch).paths == ("x",)
 
 
-@pytest.mark.parametrize("name", [b".git/config", b"src/.GIT/config", b"NUL", b"aux.txt", b"dir/COM1.log"])
+@pytest.mark.parametrize("name", [
+    b".git/config", b"src/.GIT/config", b"NUL", b"aux.txt", b"dir/COM1.log",
+])
 def test_git_admin_and_windows_device_names_are_rejected(tmp_path, name):
     patch = MODIFY.replace(b"hello.txt", name)
     result = run_gate(patch, root=tmp_path)
@@ -400,10 +414,18 @@ def test_policy_is_case_sensitive_and_deny_wins_at_multiple_depths(tmp_path):
 
 @pytest.mark.parametrize("patch", [
     b"diff --git a/x b/x\n--- /dev/null\n+++ /dev/null\n@@ -0,0 +1 @@\n+x\n",
-    b"diff --git a/x b/x\nindex 1111111..2222222 100644\nindex 1111111..2222222 100644\n--- a/x\n+++ b/x\n@@ -1 +1 @@\n-a\n+b\n",
+    (b"diff --git a/x b/x\nindex 1111111..2222222 100644\n"
+     b"index 1111111..2222222 100644\n--- a/x\n+++ b/x\n@@ -1 +1 @@\n-a\n+b\n"),
     b"diff --git a/x b/x\nsimilarity index 100%\n--- a/x\n+++ b/x\n@@ -1 +1 @@\n-a\n+b\n",
     b"diff --git a/x b/x\n--- a/x\n+++ b/x\nindex 1111111..2222222 100644\n@@ -1 +1 @@\n-a\n+b\n",
 ])
 def test_null_duplicate_and_misplaced_metadata_fail_closed(patch):
     with pytest.raises(DiffParseError):
+        parse_diff(patch)
+
+
+def test_invalid_utf8_path_is_parse_error():
+    patch = (b'diff --git "a/\\377" "b/\\377"\n--- "a/\\377"\n+++ "b/\\377"\n'
+             b"@@ -1 +1 @@\n-a\n+b\n")
+    with pytest.raises(DiffParseError, match="UTF-8"):
         parse_diff(patch)
