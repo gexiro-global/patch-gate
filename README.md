@@ -3,11 +3,12 @@
 [![CI](https://github.com/gexiro-global/patch-gate/actions/workflows/ci.yml/badge.svg)](https://github.com/gexiro-global/patch-gate/actions/workflows/ci.yml)
 [![CodeQL](https://github.com/gexiro-global/patch-gate/actions/workflows/codeql.yml/badge.svg)](https://github.com/gexiro-global/patch-gate/actions/workflows/codeql.yml)
 [![OpenSSF Scorecard](https://api.scorecard.dev/projects/github.com/gexiro-global/patch-gate/badge)](https://scorecard.dev/viewer/?uri=github.com/gexiro-global/patch-gate)
+[![OpenSSF Best Practices](https://www.bestpractices.dev/projects/18529/badge)](https://www.bestpractices.dev/projects/18529)
 [![PyPI](https://img.shields.io/pypi/v/patch-gate.svg)](https://pypi.org/project/patch-gate/)
 [![Python](https://img.shields.io/pypi/pyversions/patch-gate.svg)](https://pypi.org/project/patch-gate/)
 [![License: Apache-2.0](https://img.shields.io/badge/license-Apache--2.0-blue.svg)](LICENSE)
 
-[Security and trust evidence](docs/SECURITY-TRUST.md) documents the project's policies and automated checks. No certification or badge level is claimed.
+[Security and trust evidence](docs/SECURITY-TRUST.md) documents the project's policies and automated checks. Self-reported [OpenSSF Best Practices (Passing)](https://www.bestpractices.dev/projects/18529) status is not a certification or proof that software is vulnerability-free.
 
 Preflight untrusted unified diffs against explicit path policy before Git can change your workspace.
 
