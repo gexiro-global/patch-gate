@@ -1,0 +1,57 @@
+header:
+  schema-version: 2.2.0
+  last-updated: '2026-12-22'
+  last-reviewed: '2026-12-22'
+  url: https://raw.githubusercontent.com/gexiro-global/patch-gate/main/security-insights.yml
+  comment: This single-repository file reports current practices and makes no certification claim.
+project:
+  name: patch-gate
+  homepage: https://github.com/gexiro-global/patch-gate
+  administrators:
+    - name: dzeusking-dev
+      affiliation: Gexiro Global Enterprises Ltd.
+      social: https://github.com/dzeusking-dev
+      primary: true
+  documentation:
+    quickstart-guide: https://github.com/gexiro-global/patch-gate#quick-start
+    detailed-guide: https://github.com/gexiro-global/patch-gate/blob/main/README.md
+    code-of-conduct: https://github.com/gexiro-global/patch-gate/blob/main/CODE_OF_CONDUCT.md
+    support-policy: https://github.com/gexiro-global/patch-gate/blob/main/SUPPORT.md
+  repositories:
+    - name: patch-gate
+      url: https://github.com/gexiro-global/patch-gate
+      comment: Canonical source and release repository.
+  vulnerability-reporting:
+    reports-accepted: true
+    bug-bounty-available: false
+    policy: https://github.com/gexiro-global/patch-gate/blob/main/SECURITY.md
+repository:
+  url: https://github.com/gexiro-global/patch-gate
+  status: active
+  accepts-change-request: true
+  accepts-automated-change-request: true
+  no-third-party-packages: true
+  core-team:
+    - name: dzeusking-dev
+      affiliation: Gexiro Global Enterprises Ltd.
+      social: https://github.com/dzeusking-dev
+      primary: true
+  documentation:
+    contributing-guide: https://github.com/gexiro-global/patch-gate/blob/main/CONTRIBUTING.md
+    review-policy: https://github.com/gexiro-global/patch-gate/blob/main/GOVERNANCE.md
+    security-policy: https://github.com/gexiro-global/patch-gate/blob/main/SECURITY.md
+    governance: https://github.com/gexiro-global/patch-gate/blob/main/GOVERNANCE.md
+    dependency-management-policy: https://github.com/gexiro-global/patch-gate/blob/main/docs/SECURITY-TRUST.md
+  license:
+    url: https://github.com/gexiro-global/patch-gate/blob/main/LICENSE
+    expression: Apache-2.0
+  release:
+    changelog: https://github.com/gexiro-global/patch-gate/blob/main/CHANGELOG.md
+    automated-pipeline: true
+    distribution-points:
+      - uri: https://pypi.org/project/patch-gate/
+        comment: Published Python package with zero runtime dependencies.
+  security:
+    assessments:
+      self:
+        comment: Maintainer self-assessment only; no independent audit is claimed.
