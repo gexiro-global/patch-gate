@@ -41,7 +41,7 @@ def _emit(payload: dict, output_format: str) -> None:
         return
     print("%s: %s" % (payload["mode"], payload["status"]))
     for item in payload["paths"]:
-        print("%s %s — %s" % ("ALLOW" if item["safe"] else "REJECT",
+        print("%s %s - %s" % ("ALLOW" if item["safe"] else "REJECT",
                               json.dumps(item["path"], ensure_ascii=True),
                               json.dumps(item["reason"], ensure_ascii=True)))
     for error in payload["errors"]:
@@ -70,7 +70,7 @@ def main(argv: Optional[List[str]] = None) -> int:
             try:
                 relative = candidate.relative_to(resolved_root)
             except ValueError:
-                raise OSError("patch file must be inside the workspace root")
+                raise OSError("patch file must be inside the workspace root") from None
             if any(part in ("", ".", "..") for part in relative.parts):
                 raise OSError("patch file path contains a dot or parent component")
             cursor = resolved_root
